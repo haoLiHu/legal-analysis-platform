@@ -9,7 +9,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class LegalAnalysisApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(LegalAnalysisApplication.class, args);
+        SpringApplication.run(LegalAnalysisApplication.class, args); 
+        
     }
 
 }

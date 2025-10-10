@@ -290,47 +290,29 @@ export default {
           page: pagination.current,
           size: pagination.pageSize,
           keyword: searchKeyword.value,
-          status: statusFilter.value,
+          status: getStatusNumber(statusFilter.value),
           startDate: dateRange.value?.[0]?.format('YYYY-MM-DD'),
           endDate: dateRange.value?.[1]?.format('YYYY-MM-DD')
         }
         
-        // 这里应该调用实际的API
-        // const response = await documentApi.getDocumentList(params)
+        // 调用实际的API
+        const response = await documentApi.getDocumentList(params)
         
-        // 模拟数据
-        const mockData = [
-          {
-            id: 1,
-            name: '合同文件_202401.pdf',
-            type: 'PDF',
-            size: '2.5MB',
-            status: 'completed',
-            riskLevel: 'medium',
-            uploadTime: '2024-01-15 10:30:00'
-          },
-          {
-            id: 2,
-            name: '协议书_202401.docx',
-            type: 'Word',
-            size: '1.8MB',
-            status: 'uploaded',
-            riskLevel: null,
-            uploadTime: '2024-01-14 15:20:00'
-          },
-          {
-            id: 3,
-            name: '法律意见书.pdf',
-            type: 'PDF',
-            size: '3.2MB',
-            status: 'completed',
-            riskLevel: 'high',
-            uploadTime: '2024-01-13 09:15:00'
-          }
-        ]
-        
-        documentList.value = mockData
-        pagination.total = 50 // 模拟总数
+        if (response.data) {
+          const result = response.data
+          // 转换数据格式以匹配前端显示需求
+          documentList.value = result.records.map(doc => ({
+            id: doc.id,
+            name: doc.originalName,
+            type: getFileTypeDisplay(doc.fileExtension),
+            size: formatFileSize(doc.fileSize),
+            status: getStatusFromNumber(doc.status),
+            riskLevel: null, // 暂时没有风险等级数据
+            uploadTime: formatDateTime(doc.createTime)
+          }))
+          
+          pagination.total = result.total
+        }
         
       } catch (error) {
         console.error('加载文档列表失败:', error)
@@ -406,6 +388,60 @@ export default {
         high: '高风险'
       }
       return textMap[risk] || '未知'
+    }
+    
+    // 状态转换函数
+    const getStatusNumber = (statusText) => {
+      const statusMap = {
+        '': null,
+        'uploaded': 1,
+        'analyzing': 2,
+        'completed': 3,
+        'failed': 4
+      }
+      return statusMap[statusText]
+    }
+    
+    const getStatusFromNumber = (statusNumber) => {
+      const numberMap = {
+        1: 'uploaded',
+        2: 'analyzing', 
+        3: 'completed',
+        4: 'failed'
+      }
+      return numberMap[statusNumber] || 'uploaded'
+    }
+    
+    // 文件类型显示
+    const getFileTypeDisplay = (extension) => {
+      if (!extension) return '未知'
+      const ext = extension.toLowerCase()
+      if (ext === '.pdf') return 'PDF'
+      if (['.doc', '.docx'].includes(ext)) return 'Word'
+      if (['.jpg', '.jpeg', '.png', '.gif'].includes(ext)) return '图片'
+      return extension.toUpperCase()
+    }
+    
+    // 文件大小格式化
+    const formatFileSize = (bytes) => {
+      if (!bytes) return '0B'
+      const sizes = ['B', 'KB', 'MB', 'GB']
+      let i = 0
+      while (bytes >= 1024 && i < sizes.length - 1) {
+        bytes /= 1024
+        i++
+      }
+      return Math.round(bytes * 100) / 100 + sizes[i]
+    }
+    
+    // 时间格式化
+    const formatDateTime = (dateTime) => {
+      if (!dateTime) return '-'
+      // 假设后端返回的是ISO格式字符串或者已经是正确格式
+      if (typeof dateTime === 'string') {
+        return dateTime.replace('T', ' ').substring(0, 19)
+      }
+      return dateTime
     }
     
     onMounted(() => {

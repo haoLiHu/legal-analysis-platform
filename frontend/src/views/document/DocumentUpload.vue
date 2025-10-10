@@ -232,42 +232,49 @@ export default {
         status: 'active'
       }))
       
+      let successCount = 0
+      let failCount = 0
+      
       try {
         for (let i = 0; i < fileList.value.length; i++) {
           const file = fileList.value[i]
           const formData = new FormData()
           formData.append('file', file.originFileObj)
+          formData.append('description', `用户上传的${file.name}`)
           
-          // 模拟上传进度
           const progressItem = uploadProgress.value.find(p => p.id === file.uid)
           
           try {
-            // 这里应该调用实际的上传API
-            // await documentApi.uploadDocument(formData)
+            // 调用真实的上传API
+            progressItem.percent = 20
             
-            // 模拟上传进度
-            for (let progress = 0; progress <= 100; progress += 10) {
-              progressItem.percent = progress
-              await new Promise(resolve => setTimeout(resolve, 100))
-            }
+            const response = await documentApi.uploadDocument(formData)
             
+            progressItem.percent = 100
             progressItem.status = 'success'
+            successCount++
             message.success(`${file.name} 上传成功`)
           } catch (error) {
+            progressItem.percent = 100
             progressItem.status = 'exception'
+            failCount++
+            console.error(`${file.name} 上传失败:`, error)
             message.error(`${file.name} 上传失败`)
           }
         }
         
-        message.success('所有文件上传完成')
-        
-        // 3秒后跳转到文档列表
-        setTimeout(() => {
-          router.push('/document')
-        }, 3000)
+        if (successCount > 0) {
+          message.success(`成功上传 ${successCount} 个文件${failCount > 0 ? `，失败 ${failCount} 个` : ''}`)
+          
+          // 3秒后跳转到文档列表
+          setTimeout(() => {
+            router.push('/document')
+          }, 3000)
+        }
         
       } catch (error) {
-        console.error('上传失败:', error)
+        console.error('上传过程出错:', error)
+        message.error('上传过程中发生错误')
       } finally {
         uploading.value = false
       }

@@ -1,93 +1,93 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+本文件为 Claude Code (claude.ai/code) 在此代码仓库中工作时提供指导。
 
-## Project Overview
+## 项目概述
 
-This is a legal document analysis platform with a Spring Boot backend and Vue 3 frontend. The application allows lawyers to upload legal documents (PDF, Word, images) and get AI-powered analysis for risk assessment and improvement suggestions using RAG (Retrieval-Augmented Generation) technology.
+这是一个法律文档分析平台,采用 Spring Boot 后端和 Vue 3 前端。该应用允许律师上传法律文档(PDF、Word、图片),并使用 RAG(检索增强生成)技术获得 AI 驱动的风险评估和改进建议分析。
 
-## Common Commands
+## 常用命令
 
-### Backend (Spring Boot + Maven)
+### 后端 (Spring Boot + Maven)
 ```bash
-# Development and build
-mvn spring-boot:run          # Start development server (port 8080)
-mvn clean package           # Build the application
-mvn test                    # Run all tests
-mvn test -Dtest=ClassName   # Run specific test class
-mvn clean install          # Clean build and install dependencies
+# 开发和构建
+mvn spring-boot:run          # 启动开发服务器 (端口 8080)
+mvn clean package           # 构建应用
+mvn test                    # 运行所有测试
+mvn test -Dtest=ClassName   # 运行指定测试类
+mvn clean install          # 清理构建并安装依赖
 
-# API Documentation
-# Access Swagger UI at: http://localhost:8080/api/swagger-ui.html
+# API 文档
+# 访问 Swagger UI: http://localhost:8080/api/swagger-ui.html
 ```
 
-### Frontend (Vue 3 + npm)
+### 前端 (Vue 3 + npm)
 ```bash
-# Development
-npm run dev                 # Start dev server with auto-open (port 3000)  
-npm run serve              # Start dev server without auto-open
-npm run build              # Build for production
-npm run lint               # Run ESLint linter
+# 开发
+npm run dev                 # 启动开发服务器并自动打开浏览器 (端口 3000)
+npm run serve              # 启动开发服务器但不自动打开浏览器
+npm run build              # 生产环境构建
+npm run lint               # 运行 ESLint 代码检查
 ```
 
-## Architecture Overview
+## 架构概览
 
-**Monorepo Structure:**
-- `backend/` - Spring Boot REST API application
-- `frontend/` - Vue 3 SPA application  
-- Each has its own CLAUDE.md with detailed guidance
+**Monorepo 结构:**
+- `backend/` - Spring Boot REST API 应用
+- `frontend/` - Vue 3 单页应用
+- 每个子项目都有自己的 CLAUDE.md 详细指导文件
 
-### Backend Architecture (Spring Boot)
-- **Framework**: Spring Boot 3.3.4 with Java 17
-- **Security**: JWT authentication + Spring Security
-- **Database**: PostgreSQL with MyBatis-Plus ORM
-- **Caching**: Redis with Lettuce client
-- **Documentation**: Swagger/OpenAPI 3.0
-- **File Processing**: Apache POI (Word) + PDFBox (PDF)
+### 后端架构 (Spring Boot)
+- **框架**: Spring Boot 3.3.4 with Java 17
+- **安全**: JWT 认证 + Spring Security
+- **数据库**: PostgreSQL with MyBatis-Plus ORM
+- **缓存**: Redis with Lettuce 客户端
+- **文档**: Swagger/OpenAPI 3.0
+- **文件处理**: Apache POI (Word) + PDFBox (PDF)
 
-**Package Structure**: `com.legal.analysis` with standard 3-layer architecture:
-- Controllers handle HTTP requests, return `R<T>` wrapper responses
-- Services contain business logic with `@Transactional` support  
-- Mappers use MyBatis-Plus for database operations
-- All entities extend `BaseEntity` for automatic timestamps and soft deletes
+**包结构**: `com.legal.analysis` 采用标准三层架构:
+- Controllers 处理 HTTP 请求,返回 `R<T>` 包装响应
+- Services 包含业务逻辑,支持 `@Transactional` 事务
+- Mappers 使用 MyBatis-Plus 进行数据库操作
+- 所有实体继承 `BaseEntity` 以自动管理时间戳和软删除
 
-### Frontend Architecture (Vue 3)
-- **Framework**: Vue 3 with Composition API
-- **UI**: Ant Design Vue 4 components
-- **State**: Pinia stores with localStorage persistence
-- **HTTP**: Axios with automatic JWT token injection
-- **Styling**: SCSS with auto-imported global variables
+### 前端架构 (Vue 3)
+- **框架**: Vue 3 with Composition API
+- **UI 组件**: Ant Design Vue 4
+- **状态管理**: Pinia stores with localStorage 持久化
+- **HTTP 客户端**: Axios 自动注入 JWT token
+- **样式**: SCSS 自动导入全局变量
 
-**Key Features**:
-- JWT authentication flow with route guards
-- Proxy to backend API (`http://localhost:8080/api`)
-- Protected routes using `meta.requiresAuth`
-- Chinese language UI support
+**核心特性**:
+- JWT 认证流程与路由守卫
+- 代理转发到后端 API (`http://localhost:8080/api`)
+- 使用 `meta.requiresAuth` 保护路由
+- 支持中文界面
 
-## Development Workflow
+## 开发流程
 
-1. **Environment Setup**: 
-   - Backend: PostgreSQL (port 5432) + Redis (port 6379) must be running
-   - Frontend: Proxies to backend automatically during development
+1. **环境配置**:
+   - 后端: 必须运行 PostgreSQL (端口 5432) + Redis (端口 6379)
+   - 前端: 开发时自动代理到后端
 
-2. **Service Ports**:
-   - Backend: `http://localhost:8080/api`
-   - Frontend: `http://localhost:3000`
+2. **服务端口**:
+   - 后端: `http://localhost:8080/api`
+   - 前端: `http://localhost:3000`
    - Swagger UI: `http://localhost:8080/api/swagger-ui.html`
 
-3. **Authentication**: Default credentials - username: `admin`, password: `admin123`
+3. **认证**: 默认凭据 - 用户名: `admin`, 密码: `admin123`
 
-## Key Integration Points
+## 关键集成点
 
-- Frontend development proxy forwards `/api/*` to backend
-- Backend serves API with `/api` context path
-- JWT tokens stored in localStorage, automatically sent with requests
-- File uploads use multipart/form-data format
-- All API responses follow standardized `R<T>` wrapper format
+- 前端开发代理将 `/api/*` 请求转发到后端
+- 后端使用 `/api` 作为上下文路径提供 API 服务
+- JWT tokens 存储在 localStorage,自动随请求发送
+- 文件上传使用 multipart/form-data 格式
+- 所有 API 响应遵循标准化的 `R<T>` 包装格式
 
-## Database Schema Notes
+## 数据库模式说明
 
-- Uses soft deletes via `deleted` field with `@TableLogic`
-- Auto-increment primary keys with `IdType.AUTO`
-- Automatic timestamp management via MyBatis-Plus field handlers
-- Snake_case database columns map to camelCase Java fields
+- 通过 `deleted` 字段和 `@TableLogic` 实现软删除
+- 使用 `IdType.AUTO` 自增主键
+- 通过 MyBatis-Plus 字段处理器自动管理时间戳
+- 数据库 snake_case 列名映射到 Java camelCase 字段

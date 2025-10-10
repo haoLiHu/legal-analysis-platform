@@ -80,6 +80,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         
         R<Object> result = R.error(401, message);
         ObjectMapper objectMapper = new ObjectMapper();
+        objectMapper.registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
         String json = objectMapper.writeValueAsString(result);
         response.getWriter().write(json);
     }
