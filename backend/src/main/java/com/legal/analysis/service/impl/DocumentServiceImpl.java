@@ -8,8 +8,11 @@ import com.legal.analysis.entity.Document;
 import com.legal.analysis.exception.BusinessException;
 import com.legal.analysis.mapper.DocumentMapper;
 import com.legal.analysis.service.DocumentService;
+import com.legal.analysis.service.FileParseService;
 import com.legal.analysis.vo.DocumentVO;
 import com.legal.analysis.vo.PageResult;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -33,8 +36,13 @@ import java.util.stream.Collectors;
 @Service
 public class DocumentServiceImpl implements DocumentService {
 
+    private static final Logger logger = LoggerFactory.getLogger(DocumentServiceImpl.class);
+
     @Autowired
     private DocumentMapper documentMapper;
+
+    @Autowired
+    private FileParseService fileParseService;
 
     @Value("${file.upload.path}")
     private String uploadPath;
@@ -85,7 +93,16 @@ public class DocumentServiceImpl implements DocumentService {
         if (result <= 0) {
             throw new BusinessException("文档信息保存失败");
         }
-        
+
+        // 异步触发文档解析
+        try {
+            logger.info("触发文档解析，文档ID: {}, 文件名: {}", document.getId(), originalFileName);
+            fileParseService.parseDocumentAsync(document.getId());
+        } catch (Exception e) {
+            logger.error("触发文档解析失败，文档ID: {}", document.getId(), e);
+            // 解析失败不影响文档上传，只记录日志
+        }
+
         return convertToVO(document);
     }
 

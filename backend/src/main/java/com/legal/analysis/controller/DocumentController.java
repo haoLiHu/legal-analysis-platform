@@ -1,11 +1,14 @@
 package com.legal.analysis.controller;
 
 import com.legal.analysis.dto.DocumentQueryDTO;
+import com.legal.analysis.entity.FileParseResult;
 import com.legal.analysis.service.DocumentService;
+import com.legal.analysis.service.FileParseService;
 import com.legal.analysis.service.UserService;
 import com.legal.analysis.utils.JwtUtils;
 import com.legal.analysis.utils.R;
 import com.legal.analysis.vo.DocumentVO;
+import com.legal.analysis.vo.FileParseResultVO;
 import com.legal.analysis.vo.PageResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -23,6 +26,9 @@ public class DocumentController {
 
     @Autowired
     private DocumentService documentService;
+
+    @Autowired
+    private FileParseService fileParseService;
 
     @Autowired
     private UserService userService;
@@ -190,6 +196,29 @@ public class DocumentController {
         // 3. 返回任务ID或状态
 
         return R.success("分析任务已启动");
+    }
+
+    @Operation(summary = "获取文档解析结果", description = "获取文档的文本解析结果")
+    @GetMapping("/{id}/parse-result")
+    public R<FileParseResultVO> getParseResult(@PathVariable Long id) {
+        FileParseResult parseResult = fileParseService.getParseResult(id);
+
+        if (parseResult == null) {
+            return R.error("解析结果不存在");
+        }
+
+        FileParseResultVO vo = new FileParseResultVO(
+            parseResult.getId(),
+            parseResult.getFileId(),
+            parseResult.getParsedText(),
+            parseResult.getStatus(),
+            parseResult.getErrorMessage(),
+            parseResult.getTextLength(),
+            parseResult.getParseDuration(),
+            parseResult.getCreateTime()
+        );
+
+        return R.success("获取解析结果成功", vo);
     }
 
     private String getTokenFromRequest(HttpServletRequest request) {

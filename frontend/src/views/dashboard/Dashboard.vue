@@ -102,9 +102,9 @@
             <a-col :span="6">
               <a-card>
                 <a-statistic
-                  title="高风险文档"
-                  :value="stats.highRiskDocuments"
-                  :value-style="{ color: '#f5222d' }"
+                  title="分析中文档"
+                  :value="stats.analyzingDocuments"
+                  :value-style="{ color: '#faad14' }"
                 >
                   <template #prefix>
                     <ExclamationCircleOutlined />
@@ -176,6 +176,7 @@ import {
 } from '@ant-design/icons-vue'
 import { useUserStore } from '@/store/user'
 import { documentApi } from '@/api/document'
+import { dashboardApi } from '@/api/dashboard'
 
 export default {
   name: 'Dashboard',
@@ -198,7 +199,7 @@ export default {
     const stats = reactive({
       totalDocuments: 0,
       analyzedDocuments: 0,
-      highRiskDocuments: 0,
+      analyzingDocuments: 0,
       monthlyUploads: 0
     })
     
@@ -238,38 +239,41 @@ export default {
     const loadDashboardData = async () => {
       loading.value = true
       try {
-        // 这里应该调用实际的API获取仪表板数据
-        // 现在使用模拟数据
-        stats.totalDocuments = 25
-        stats.analyzedDocuments = 18
-        stats.highRiskDocuments = 3
-        stats.monthlyUploads = 8
-        
-        recentDocuments.value = [
-          {
-            id: 1,
-            name: '合同文件_202401.pdf',
-            uploadTime: '2024-01-15 10:30:00',
-            analyzed: true
-          },
-          {
-            id: 2,
-            name: '协议书_202401.docx',
-            uploadTime: '2024-01-14 15:20:00',
-            analyzed: false
-          },
-          {
-            id: 3,
-            name: '法律意见书.pdf',
-            uploadTime: '2024-01-13 09:15:00',
-            analyzed: true
-          }
-        ]
+        // 调用真实API获取仪表板数据
+        const response = await dashboardApi.getDashboardData(5)
+
+        if (response.data) {
+          const data = response.data
+
+          // 更新统计数据
+          stats.totalDocuments = data.stats.totalDocuments
+          stats.analyzedDocuments = data.stats.analyzedDocuments
+          stats.analyzingDocuments = data.stats.analyzingDocuments
+          stats.monthlyUploads = data.stats.monthlyUploads
+
+          // 转换最近文档数据
+          recentDocuments.value = data.recentDocuments.map(doc => ({
+            id: doc.id,
+            name: doc.originalName,
+            uploadTime: formatDateTime(doc.createTime),
+            analyzed: doc.status === 3 // status=3表示已完成分析
+          }))
+        }
       } catch (error) {
         console.error('加载数据失败:', error)
+        message.error('加载仪表板数据失败')
       } finally {
         loading.value = false
       }
+    }
+
+    // 时间格式化辅助函数
+    const formatDateTime = (dateTime) => {
+      if (!dateTime) return '-'
+      if (typeof dateTime === 'string') {
+        return dateTime.replace('T', ' ').substring(0, 19)
+      }
+      return dateTime
     }
     
     onMounted(() => {
