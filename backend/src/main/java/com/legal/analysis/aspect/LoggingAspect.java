@@ -33,34 +33,31 @@ public class LoggingAspect {
     private SystemLogService systemLogService;
 
     /**
-     * 拦截controller层的所有非get请求（POST、PUT、DELETE、PATCH）
+     * 拦截controller层的所有请求
      */
     @Pointcut("execution(public * com.legal.analysis.controller.*.*(..)) && " +
-            "!@org.springframework.web.bind.annotation.GetMapping && " +
             "!execution(public * com.legal.analysis.controller.AuthController.login(..))")
     public void operationLog() {
     }
 
     @Around("operationLog()")
     public Object recordLog(ProceedingJoinPoint joinPoint) throws Throwable {
+        // 获取请求信息
+        HttpServletRequest request = getHttpServletRequest();
+
+        // 只记录非GET请求
+        if (request != null && "GET".equalsIgnoreCase(request.getMethod())) {
+            return joinPoint.proceed();
+        }
+
         long startTime = System.currentTimeMillis();
         String result = "SUCCESS";
         String errorMessage = null;
         Object returnValue = null;
 
         try {
-            // 获取请求信息
-            HttpServletRequest request = getHttpServletRequest();
-            String httpMethod = request != null ? request.getMethod() : "UNKNOWN";
-            String requestPath = request != null ? request.getRequestURI() : "UNKNOWN";
-
-            // 获取认证信息
-            Long userId = getUserIdFromSecurityContext();
-            String username = getUsernameFromSecurityContext();
-
             // 执行方法
             returnValue = joinPoint.proceed();
-
             return returnValue;
         } catch (Throwable e) {
             result = "FAIL";
