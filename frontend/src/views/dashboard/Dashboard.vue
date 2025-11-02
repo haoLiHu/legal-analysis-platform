@@ -32,6 +32,11 @@
           <FileTextOutlined />
           <span>文档管理</span>
         </a-menu-item>
+
+        <a-menu-item key="/knowledge">
+          <DatabaseOutlined />
+          <span>知识库</span>
+        </a-menu-item>
       </a-menu>
     </a-layout-sider>
     
@@ -172,7 +177,8 @@ import {
   FileTextOutlined,
   LogoutOutlined,
   CheckCircleOutlined,
-  ExclamationCircleOutlined
+  ExclamationCircleOutlined,
+  DatabaseOutlined
 } from '@ant-design/icons-vue'
 import { useUserStore } from '@/store/user'
 import { documentApi } from '@/api/document'
@@ -186,7 +192,8 @@ export default {
     FileTextOutlined,
     LogoutOutlined,
     CheckCircleOutlined,
-    ExclamationCircleOutlined
+    ExclamationCircleOutlined,
+    DatabaseOutlined
   },
   setup() {
     const router = useRouter()

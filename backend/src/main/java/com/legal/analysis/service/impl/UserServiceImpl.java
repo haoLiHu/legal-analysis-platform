@@ -29,35 +29,24 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public LoginResponse login(LoginRequest request) {
-        User user;
-        //如果用户名不等于admin 则需要验证账号密码 否则直接返回成功
-        if (!request.getUsername().equals("admin")) {
-            // 查找用户
-             user = findByUsername(request.getUsername());
-            if (user == null) {
-                throw new BusinessException("用户名或密码错误");
-            }
+        // 从数据库查找用户
+        User user = findByUsername(request.getUsername());
 
-            // 验证密码
-            if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-                throw new BusinessException("用户名或密码错误");
-            }
-
-            // 检查用户状态
-            if (user.getStatus() != 1) {
-                throw new BusinessException("账户已被禁用");
-            }
-        }else {
-            user = new User();
-            user.setUsername("admin");
-            user.setPassword(passwordEncoder.encode("admin123"));
-            user.setRealName("系统管理员");
-            user.setEmail("admin@legal.com");
-            user.setStatus(1);
+        if (user == null) {
+            throw new BusinessException("用户名或密码错误");
         }
 
+        // 验证密码
+        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+            throw new BusinessException("用户名或密码错误");
+        }
 
-        // 生成JWT令牌
+        // 检查用户状态
+        if (user.getStatus() != 1) {
+            throw new BusinessException("账户已被禁用");
+        }
+
+        // 生成JWT令牌（使用真实的用户ID）
         String token = jwtUtils.generateToken(user.getId(), user.getUsername());
 
         return new LoginResponse(token, user.getId(), user.getUsername(), user.getRealName());

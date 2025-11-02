@@ -47,6 +47,12 @@ const routes = [
     name: 'AnalysisResult',
     component: () => import('@/views/analysis/AnalysisResult.vue'),
     meta: { requiresAuth: true, title: '分析结果' }
+  },
+  {
+    path: '/knowledge',
+    name: 'KnowledgeBase',
+    component: () => import('@/views/knowledge/KnowledgeBase.vue'),
+    meta: { requiresAuth: true, title: '知识库' }
   }
 ]
 

@@ -95,7 +95,24 @@ jwt:
 file:
   upload:
     path: ${FILE_UPLOAD_PATH:./uploads/}
-  
+
+# Embedding API Configuration
+embedding:
+  api:
+    url: "https://dashscope.aliyuncs.com/compatible-mode/v1/embeddings"
+    key: "sk-6cebca369c854288a87405a7dcc0826b"
+  model: "text-embedding-v1"
+  dimension: ${EMBEDDING_DIMENSION:1536}
+
+# AI Model Configuration (for LangChain4j)
+ai:
+  model:
+    api-key: ${AI_API_KEY:sk-YOUR_DEEPSEEK_API_KEY}
+    api-url: ${AI_API_URL:https://api.deepseek.com/v1}
+    model-name: ${AI_MODEL_NAME:deepseek-chat}
+    temperature: ${AI_TEMPERATURE:0.7}
+    max-tokens: ${AI_MAX_TOKENS:2000}
+
 # Swagger Configuration
 springdoc:
   api-docs:
