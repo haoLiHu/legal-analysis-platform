@@ -1,97 +1,85 @@
 package com.legal.analysis.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.legal.analysis.entity.AnalysisTask;
 import com.legal.analysis.entity.Document;
+import com.legal.analysis.mapper.AnalysisTaskMapper;
 import com.legal.analysis.mapper.DocumentMapper;
 import com.legal.analysis.service.DashboardService;
 import com.legal.analysis.vo.DashboardStatsVO;
-import com.legal.analysis.vo.DocumentVO;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.stream.Collectors;
+import java.time.YearMonth;
 
+/**
+ * 仪表板服务实现
+ */
 @Service
 public class DashboardServiceImpl implements DashboardService {
+
+    private static final Logger logger = LoggerFactory.getLogger(DashboardServiceImpl.class);
 
     @Autowired
     private DocumentMapper documentMapper;
 
+    @Autowired
+    private AnalysisTaskMapper analysisTaskMapper;
+
     @Override
-    public DashboardStatsVO getStats(Long userId) {
-        // 构建查询条件：查询当前用户的文档（包括upload_user_id为null的文档）
-        LambdaQueryWrapper<Document> baseWrapper = new LambdaQueryWrapper<>();
-        baseWrapper.and(w -> w.eq(Document::getUploadUserId, userId)
-                             .or()
-                             .isNull(Document::getUploadUserId));
+    public DashboardStatsVO getDashboardStats() {
+        try {
+            // 获取总文档数
+            long totalDocuments = documentMapper.selectCount(null);
 
-        // 总文档数
-        Long totalDocuments = documentMapper.selectCount(baseWrapper);
+            // 获取已分析的文档数（包含成功和失败）
+            LambdaQueryWrapper<AnalysisTask> analysisWrapper = Wrappers.lambdaQuery(AnalysisTask.class)
+                    .in(AnalysisTask::getStatus, 2, 3); // 状态2=成功，3=失败
+            long analyzedCount = analysisTaskMapper.selectCount(analysisWrapper);
 
-        // 已分析文档数（status=3表示分析完成）
-        LambdaQueryWrapper<Document> analyzedWrapper = new LambdaQueryWrapper<>();
-        analyzedWrapper.and(w -> w.eq(Document::getUploadUserId, userId)
-                                 .or()
-                                 .isNull(Document::getUploadUserId))
-                      .eq(Document::getStatus, 3);
-        Long analyzedDocuments = documentMapper.selectCount(analyzedWrapper);
+            // 获取分析中的文档数
+            LambdaQueryWrapper<AnalysisTask> processingWrapper = Wrappers.lambdaQuery(AnalysisTask.class)
+                    .in(AnalysisTask::getStatus, 0, 1); // 状态0=待处理，1=处理中
+            long processingCount = analysisTaskMapper.selectCount(processingWrapper);
 
-        // 分析中文档数（status=2表示分析中）
-        LambdaQueryWrapper<Document> analyzingWrapper = new LambdaQueryWrapper<>();
-        analyzingWrapper.and(w -> w.eq(Document::getUploadUserId, userId)
-                                  .or()
-                                  .isNull(Document::getUploadUserId))
-                       .eq(Document::getStatus, 2);
-        Long analyzingDocuments = documentMapper.selectCount(analyzingWrapper);
+            // 获取本月上传的文档数
+            YearMonth currentMonth = YearMonth.now();
+            LocalDateTime monthStart = currentMonth.atDay(1).atStartOfDay();
+            LocalDateTime monthEnd = currentMonth.atEndOfMonth().atTime(23, 59, 59);
+            LambdaQueryWrapper<Document> monthlyWrapper = Wrappers.lambdaQuery(Document.class)
+                    .ge(Document::getCreateTime, monthStart)
+                    .le(Document::getCreateTime, monthEnd);
+            long monthlyUploadCount = documentMapper.selectCount(monthlyWrapper);
 
-        // 本月上传文档数
-        LocalDate firstDayOfMonth = LocalDate.now().withDayOfMonth(1);
-        LocalDateTime monthStart = firstDayOfMonth.atStartOfDay();
+            DashboardStatsVO stats = new DashboardStatsVO(
+                    totalDocuments,
+                    analyzedCount,
+                    processingCount,
+                    monthlyUploadCount
+            );
 
-        LambdaQueryWrapper<Document> monthlyWrapper = new LambdaQueryWrapper<>();
-        monthlyWrapper.and(w -> w.eq(Document::getUploadUserId, userId)
-                                .or()
-                                .isNull(Document::getUploadUserId))
-                     .ge(Document::getCreateTime, monthStart);
-        Long monthlyUploads = documentMapper.selectCount(monthlyWrapper);
+            logger.info("仪表板统计数据已生成: 总文档数={}, 已分析={}, 分析中={}, 本月上传={}",
+                    totalDocuments, analyzedCount, processingCount, monthlyUploadCount);
 
-        return new DashboardStatsVO(
-            totalDocuments,
-            analyzedDocuments,
-            analyzingDocuments,
-            monthlyUploads
-        );
+            return stats;
+        } catch (Exception e) {
+            logger.error("获取仪表板统计数据失败", e);
+            // 返回默认的零值对象
+            return new DashboardStatsVO(0L, 0L, 0L, 0L);
+        }
     }
 
     @Override
-    public List<DocumentVO> getRecentDocuments(Long userId, int limit) {
-        LambdaQueryWrapper<Document> wrapper = new LambdaQueryWrapper<>();
-        wrapper.and(w -> w.eq(Document::getUploadUserId, userId)
-                         .or()
-                         .isNull(Document::getUploadUserId))
-               .orderByDesc(Document::getCreateTime)
-               .last("LIMIT " + limit);
-
-        List<Document> documents = documentMapper.selectList(wrapper);
-        return documents.stream()
-                       .map(this::convertToVO)
-                       .collect(Collectors.toList());
+    public DashboardStatsVO getDocumentStats() {
+        return getDashboardStats();
     }
 
-    private DocumentVO convertToVO(Document document) {
-        return new DocumentVO(
-            document.getId(),
-            document.getOriginalName(),
-            document.getFileSize(),
-            document.getFileType(),
-            document.getFileExtension(),
-            document.getUploadUsername(),
-            document.getStatus(),
-            document.getDescription(),
-            document.getCreateTime()
-        );
+    @Override
+    public DashboardStatsVO getAnalysisStats() {
+        return getDashboardStats();
     }
 }

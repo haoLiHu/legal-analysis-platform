@@ -226,8 +226,96 @@ const stopPolling = () => {
 }
 
 // 导出为PDF
-const exportPDF = () => {
-  message.info('PDF导出功能开发中...')
+const exportPDF = async () => {
+  if (!task.value || !task.value.id) return
+
+  try {
+    message.loading('正在生成PDF报告...')
+
+    // 动态加载html2pdf库
+    if (!window.html2pdf) {
+      const script = document.createElement('script')
+      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'
+      document.head.appendChild(script)
+
+      // 等待脚本加载
+      await new Promise(resolve => {
+        script.onload = resolve
+      })
+    }
+
+    // 创建报告内容
+    const reportElement = document.createElement('div')
+    reportElement.innerHTML = generateReportHTML()
+    document.body.appendChild(reportElement)
+
+    // 使用html2pdf生成PDF
+    const opt = {
+      margin: 10,
+      filename: `analysis_report_${task.value.id}.pdf`,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2 },
+      jsPDF: { orientation: 'portrait', unit: 'mm', format: 'a4' }
+    }
+
+    await html2pdf().set(opt).from(reportElement).save()
+
+    document.body.removeChild(reportElement)
+    message.success('PDF导出成功')
+  } catch (error) {
+    console.error('导出失败:', error)
+    message.error('PDF导出失败，请稍后重试')
+  }
+}
+
+// 生成报告HTML
+const generateReportHTML = () => {
+  if (!task.value) return ''
+
+  return `
+    <div style="font-family: Arial, sans-serif; padding: 20px;">
+      <h1 style="text-align: center; color: #333;">法律文档分析报告</h1>
+
+      <h2 style="color: #555; border-bottom: 2px solid #007bff; padding-bottom: 5px;">基本信息</h2>
+      <table style="width: 100%; border-collapse: collapse; margin: 10px 0;">
+        <tr style="background-color: #f9f9f9;">
+          <td style="border: 1px solid #ddd; padding: 8px;">文档标题</td>
+          <td style="border: 1px solid #ddd; padding: 8px;">${task.value.documentTitle || '-'}</td>
+        </tr>
+        <tr>
+          <td style="border: 1px solid #ddd; padding: 8px;">分析类型</td>
+          <td style="border: 1px solid #ddd; padding: 8px;">${getAnalysisTypeName(task.value.analysisType)}</td>
+        </tr>
+        <tr style="background-color: #f9f9f9;">
+          <td style="border: 1px solid #ddd; padding: 8px;">生成时间</td>
+          <td style="border: 1px solid #ddd; padding: 8px;">${formatTime(new Date())}</td>
+        </tr>
+        <tr>
+          <td style="border: 1px solid #ddd; padding: 8px;">处理耗时</td>
+          <td style="border: 1px solid #ddd; padding: 8px;">${task.value.durationMs ? task.value.durationMs + 'ms' : '-'}</td>
+        </tr>
+      </table>
+
+      ${task.value.prompt ? `
+        <h2 style="color: #555; border-bottom: 2px solid #007bff; padding-bottom: 5px; margin-top: 20px;">用户需求</h2>
+        <p style="line-height: 1.6;">${task.value.prompt}</p>
+      ` : ''}
+
+      ${task.value.status === 2 && task.value.result ? `
+        <h2 style="color: #555; border-bottom: 2px solid #007bff; padding-bottom: 5px; margin-top: 20px;">分析结果</h2>
+        <div style="line-height: 1.6; white-space: pre-wrap;">${task.value.result}</div>
+      ` : ''}
+
+      ${task.value.status === 3 && task.value.errorMessage ? `
+        <h2 style="color: #555; border-bottom: 2px solid #007bff; padding-bottom: 5px; margin-top: 20px;">错误信息</h2>
+        <p style="color: red;">${task.value.errorMessage}</p>
+      ` : ''}
+
+      <div style="text-align: center; margin-top: 30px; font-size: 12px; color: #999; border-top: 1px solid #ddd; padding-top: 10px;">
+        <p>本报告由AI法律分析系统自动生成，仅供参考。</p>
+      </div>
+    </div>
+  `
 }
 
 // 复制结果

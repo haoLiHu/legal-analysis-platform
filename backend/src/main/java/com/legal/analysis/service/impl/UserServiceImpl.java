@@ -6,6 +6,7 @@ import com.legal.analysis.dto.RegisterRequest;
 import com.legal.analysis.entity.User;
 import com.legal.analysis.exception.BusinessException;
 import com.legal.analysis.mapper.UserMapper;
+import com.legal.analysis.service.LoginLogService;
 import com.legal.analysis.service.UserService;
 import com.legal.analysis.utils.JwtUtils;
 import com.legal.analysis.vo.LoginResponse;
@@ -14,6 +15,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 @Service
 public class UserServiceImpl implements UserService {
@@ -27,27 +32,43 @@ public class UserServiceImpl implements UserService {
     @Autowired
     private JwtUtils jwtUtils;
 
+    @Autowired
+    private LoginLogService loginLogService;
+
     @Override
     public LoginResponse login(LoginRequest request) {
+        String clientIp = getClientIpAddress();
+        String userAgent = getUserAgent();
+        String device = inferDevice(userAgent);
+
         // 从数据库查找用户
         User user = findByUsername(request.getUsername());
 
         if (user == null) {
+            // 记录登录失败
+            loginLogService.recordLoginFail(request.getUsername(), clientIp, userAgent, "用户名不存在");
             throw new BusinessException("用户名或密码错误");
         }
 
         // 验证密码
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+            // 记录登录失败
+            loginLogService.recordLoginFail(request.getUsername(), clientIp, userAgent, "密码错误");
             throw new BusinessException("用户名或密码错误");
         }
 
         // 检查用户状态
         if (user.getStatus() != 1) {
+            // 记录登录失败
+            loginLogService.recordLoginFail(request.getUsername(), clientIp, userAgent, "账户已被禁用");
             throw new BusinessException("账户已被禁用");
         }
 
         // 生成JWT令牌（使用真实的用户ID）
         String token = jwtUtils.generateToken(user.getId(), user.getUsername());
+
+        // 记录登录成功
+        loginLogService.recordLoginSuccess(user.getId(), user.getUsername(), clientIp, userAgent, device);
 
         return new LoginResponse(token, user.getId(), user.getUsername(), user.getRealName());
     }
@@ -103,6 +124,13 @@ public class UserServiceImpl implements UserService {
 
         // 生成JWT令牌并返回登录信息
         String token = jwtUtils.generateToken(newUser.getId(), newUser.getUsername());
+
+        // 记录注册后的自动登录
+        String clientIp = getClientIpAddress();
+        String userAgent = getUserAgent();
+        String device = inferDevice(userAgent);
+        loginLogService.recordLoginSuccess(newUser.getId(), newUser.getUsername(), clientIp, userAgent, device);
+
         return new LoginResponse(token, newUser.getId(), newUser.getUsername(), newUser.getRealName());
     }
 
@@ -131,6 +159,68 @@ public class UserServiceImpl implements UserService {
             admin.setEmail("admin@legal.com");
             admin.setStatus(1);
             userMapper.insert(admin);
+        }
+    }
+
+    /**
+     * 获取客户端IP地址
+     */
+    private String getClientIpAddress() {
+        try {
+            ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+            if (attrs == null) {
+                return "UNKNOWN";
+            }
+            HttpServletRequest request = attrs.getRequest();
+            String ip = request.getHeader("X-Forwarded-For");
+            if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+                ip = request.getHeader("Proxy-Client-IP");
+            }
+            if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+                ip = request.getHeader("WL-Proxy-Client-IP");
+            }
+            if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+                ip = request.getRemoteAddr();
+            }
+            // 如果是多个IP，取第一个
+            if (ip != null && ip.contains(",")) {
+                ip = ip.split(",")[0].trim();
+            }
+            return ip;
+        } catch (Exception e) {
+            return "UNKNOWN";
+        }
+    }
+
+    /**
+     * 获取用户代理信息
+     */
+    private String getUserAgent() {
+        try {
+            ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+            if (attrs == null) {
+                return "UNKNOWN";
+            }
+            HttpServletRequest request = attrs.getRequest();
+            return request.getHeader("User-Agent");
+        } catch (Exception e) {
+            return "UNKNOWN";
+        }
+    }
+
+    /**
+     * 推断设备类型
+     */
+    private String inferDevice(String userAgent) {
+        if (userAgent == null) {
+            return "Unknown";
+        }
+        if (userAgent.contains("Mobile") || userAgent.contains("Android") || userAgent.contains("iPhone")) {
+            return "Mobile";
+        } else if (userAgent.contains("Tablet") || userAgent.contains("iPad")) {
+            return "Tablet";
+        } else {
+            return "Desktop";
         }
     }
 }

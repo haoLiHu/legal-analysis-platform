@@ -2,10 +2,14 @@ package com.legal.analysis.controller;
 
 import com.legal.analysis.entity.AnalysisTask;
 import com.legal.analysis.service.AnalysisTaskService;
+import com.legal.analysis.service.ReportExportService;
 import com.legal.analysis.utils.R;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,6 +26,9 @@ public class AnalysisController {
 
     @Autowired
     private AnalysisTaskService analysisTaskService;
+
+    @Autowired
+    private ReportExportService reportExportService;
 
     @Operation(summary = "创建分析任务", description = "创建一个新的文档分析任务")
     @PostMapping("/create")
@@ -90,6 +97,55 @@ public class AnalysisController {
             return R.success("任务已取消");
         } catch (Exception e) {
             return R.error(e.getMessage());
+        }
+    }
+
+    @Operation(summary = "导出PDF报告", description = "将分析结果导出为PDF报告")
+    @GetMapping("/export/pdf/{taskId}")
+    public ResponseEntity<byte[]> exportPDF(@PathVariable Long taskId) {
+        try {
+            AnalysisTask task = analysisTaskService.getTaskResult(taskId);
+            byte[] pdfContent = reportExportService.generatePDFReport(task);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_PDF);
+            headers.setContentDispositionFormData("attachment",
+                    "analysis_report_" + taskId + ".pdf");
+            headers.setContentLength(pdfContent.length);
+
+            return ResponseEntity.ok().headers(headers).body(pdfContent);
+        } catch (Exception e) {
+            return ResponseEntity.status(500).build();
+        }
+    }
+
+    @Operation(summary = "导出HTML报告", description = "将分析结果导出为HTML报告")
+    @GetMapping("/export/html/{taskId}")
+    public ResponseEntity<String> exportHTML(@PathVariable Long taskId) {
+        try {
+            AnalysisTask task = analysisTaskService.getTaskResult(taskId);
+            String htmlContent = reportExportService.generateHTMLReport(task);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.TEXT_HTML);
+            headers.setContentDispositionFormData("attachment",
+                    "analysis_report_" + taskId + ".html");
+
+            return ResponseEntity.ok().headers(headers).body(htmlContent);
+        } catch (Exception e) {
+            return ResponseEntity.status(500).build();
+        }
+    }
+
+    @Operation(summary = "导出JSON报告", description = "将分析结果导出为JSON格式")
+    @GetMapping("/export/json/{taskId}")
+    public R<String> exportJSON(@PathVariable Long taskId) {
+        try {
+            AnalysisTask task = analysisTaskService.getTaskResult(taskId);
+            String jsonContent = reportExportService.generateJSONReport(task);
+            return R.success("导出成功", jsonContent);
+        } catch (Exception e) {
+            return R.error("导出失败: " + e.getMessage());
         }
     }
 
