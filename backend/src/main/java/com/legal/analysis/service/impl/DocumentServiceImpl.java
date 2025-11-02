@@ -262,6 +262,18 @@ public class DocumentServiceImpl implements DocumentService {
         }
     }
 
+    @Override
+    @Transactional
+    public boolean updateById(Document document) {
+        try {
+            int result = documentMapper.updateById(document);
+            return result > 0;
+        } catch (Exception e) {
+            logger.error("更新文档失败: {}", e.getMessage(), e);
+            throw new BusinessException("更新文档失败: " + e.getMessage());
+        }
+    }
+
     private DocumentVO convertToVO(Document document) {
         return new DocumentVO(
             document.getId(),

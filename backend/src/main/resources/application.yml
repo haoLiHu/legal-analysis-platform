@@ -107,7 +107,7 @@ embedding:
 # AI Model Configuration (for LangChain4j)
 ai:
   model:
-    api-key: ${AI_API_KEY:sk-YOUR_DEEPSEEK_API_KEY}
+    api-key: ${AI_API_KEY:sk-f9d166162964470d8a86fa60d38e2777}
     api-url: ${AI_API_URL:https://api.deepseek.com/v1}
     model-name: ${AI_MODEL_NAME:deepseek-chat}
     temperature: ${AI_TEMPERATURE:0.7}

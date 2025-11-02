@@ -3,11 +3,13 @@ package com.legal.analysis.controller;
 import com.legal.analysis.service.DashboardService;
 import com.legal.analysis.utils.R;
 import com.legal.analysis.vo.DashboardStatsVO;
+import com.legal.analysis.vo.DashboardDataVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -52,6 +54,17 @@ public class DashboardController {
             return R.success("获取分析统计成功", stats);
         } catch (Exception e) {
             return R.error("获取分析统计失败: " + e.getMessage());
+        }
+    }
+
+    @Operation(summary = "获取仪表板完整数据", description = "获取统计数据和最近上传的文档列表")
+    @GetMapping("/data")
+    public R<DashboardDataVO> getDashboardData(@RequestParam(defaultValue = "5") int recentLimit) {
+        try {
+            DashboardDataVO data = dashboardService.getDashboardData(recentLimit);
+            return R.success("获取仪表板完整数据成功", data);
+        } catch (Exception e) {
+            return R.error("获取仪表板完整数据失败: " + e.getMessage());
         }
     }
 }

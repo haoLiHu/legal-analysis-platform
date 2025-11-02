@@ -12,7 +12,7 @@ export const documentApi = {
       }
     })
   },
-  
+
   // 获取文档列表
   getDocumentList(params) {
     return request({
@@ -21,7 +21,7 @@ export const documentApi = {
       params
     })
   },
-  
+
   // 获取文档详情
   getDocumentDetail(id) {
     return request({
@@ -29,23 +29,27 @@ export const documentApi = {
       method: 'get'
     })
   },
-  
+
   // 分析文档
-  analyzeDocument(id) {
+  analyzeDocument(id, analysisType = 'legal_review', prompt = '') {
     return request({
       url: `/document/${id}/analyze`,
-      method: 'post'
+      method: 'post',
+      params: {
+        analysisType,
+        prompt
+      }
     })
   },
-  
+
   // 获取分析结果
   getAnalysisResult(id) {
     return request({
-      url: `/document/${id}/analysis`,
+      url: `/document/${id}/analysis-result`,
       method: 'get'
     })
   },
-  
+
   // 删除文档
   deleteDocument(id) {
     return request({

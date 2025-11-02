@@ -157,13 +157,16 @@
 
               <!-- 分析进度（如果正在分析中） -->
               <a-card
-                v-if="document.status === 2"
+                v-if="document.status === 2 && analysisTask"
                 title="分析进度"
                 style="margin-top: 24px;"
               >
                 <a-progress :percent="50" status="active" />
                 <p style="margin-top: 16px; color: #666;">
                   <LoadingOutlined /> 正在分析文档内容，请稍候...
+                </p>
+                <p v-if="analysisTask.status !== undefined" style="margin-top: 8px; color: #999; font-size: 12px;">
+                  任务状态: {{ getTaskStatusText(analysisTask.status) }}
                 </p>
               </a-card>
             </a-card>
@@ -177,9 +180,9 @@
 </template>
 
 <script>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { message } from 'ant-design-vue'
+import { message, Modal } from 'ant-design-vue'
 import {
   DashboardOutlined,
   UploadOutlined,
@@ -216,6 +219,9 @@ export default {
     const selectedKeys = ref(['/document'])
     const loading = ref(false)
     const document = ref(null)
+    const analysisTask = ref(null)
+    const pollInterval = ref(null)
+    const isPolling = ref(false)
 
     const documentId = route.params.id
 
@@ -232,6 +238,62 @@ export default {
       message.success('退出成功')
     }
 
+    // 停止轮询
+    const stopPolling = () => {
+      if (pollInterval.value) {
+        clearInterval(pollInterval.value)
+        pollInterval.value = null
+      }
+      isPolling.value = false
+    }
+
+    // 获取分析结果
+    const getAnalysisResult = async () => {
+      try {
+        const response = await documentApi.getAnalysisResult(documentId)
+        if (response.data) {
+          analysisTask.value = response.data
+
+          // 检查状态：0=待处理，1=处理中，2=已完成，3=处理失败
+          // 如果状态不是 0 或 1，说明已经完成或失败，停止轮询
+          if (analysisTask.value.status !== 0 && analysisTask.value.status !== 1) {
+            stopPolling()
+
+            // 直接更新文档状态，而不是调用 loadDocumentDetail()
+            if (analysisTask.value.status === 2) {
+              document.value.status = 3
+              message.success('文档分析完成')
+            } else if (analysisTask.value.status === 3) {
+              document.value.status = 4
+              message.error('文档分析失败')
+            }
+          }
+        }
+      } catch (error) {
+        console.error('获取分析结果失败:', error)
+      }
+    }
+
+    // 启动轮询
+    const startPolling = () => {
+      // 如果已在轮询，不重复启动
+      if (isPolling.value) return
+
+      // 先清除现有的轮询
+      stopPolling()
+
+      // 设置轮询标志
+      isPolling.value = true
+
+      // 立即获取一次结果
+      getAnalysisResult()
+
+      // 每2秒轮询一次
+      pollInterval.value = setInterval(() => {
+        getAnalysisResult()
+      }, 2000)
+    }
+
     const loadDocumentDetail = async () => {
       loading.value = true
       try {
@@ -239,6 +301,14 @@ export default {
 
         if (response.data) {
           document.value = response.data
+
+          // 如果文档状态是分析中(2)，启动轮询获取分析任务状态
+          if (document.value.status === 2) {
+            startPolling()
+          } else {
+            // 如果不是分析中状态，停止轮询
+            stopPolling()
+          }
         }
       } catch (error) {
         console.error('加载文档详情失败:', error)
@@ -250,18 +320,43 @@ export default {
 
     const handleAnalyze = async () => {
       try {
-        await documentApi.analyzeDocument(documentId)
-        message.success('分析任务已启动')
-        // 重新加载文档详情以更新状态
-        loadDocumentDetail()
+        const response = await documentApi.analyzeDocument(documentId)
+
+        // 检查返回的响应中是否包含taskId
+        if (response.data && response.data.taskId) {
+          message.success('分析任务已启动，正在处理中...')
+        } else {
+          message.success('分析任务已启动')
+        }
+
+        // 重新加载文档详情以更新状态，并启动轮询
+        await loadDocumentDetail()
       } catch (error) {
         console.error('启动分析失败:', error)
         message.error('启动分析失败')
       }
     }
 
-    const viewAnalysis = () => {
-      router.push(`/analysis/${documentId}`)
+    const viewAnalysis = async () => {
+      try {
+        // 获取最新的分析结果
+        const response = await documentApi.getAnalysisResult(documentId)
+
+        if (response.data && response.data.result) {
+          // 显示分析结果弹窗
+          Modal.info({
+            title: '分析结果',
+            content: response.data.result,
+            width: 800,
+            okText: '关闭'
+          })
+        } else {
+          message.warning('暂无分析结果')
+        }
+      } catch (error) {
+        console.error('获取分析结果失败:', error)
+        message.error('获取分析结果失败')
+      }
     }
 
     const handleDelete = async () => {
@@ -293,6 +388,16 @@ export default {
         2: '分析中',
         3: '已完成',
         4: '分析失败'
+      }
+      return textMap[status] || '未知'
+    }
+
+    const getTaskStatusText = (status) => {
+      const textMap = {
+        0: '待处理',
+        1: '处理中',
+        2: '已完成',
+        3: '处理失败'
       }
       return textMap[status] || '未知'
     }
@@ -329,11 +434,17 @@ export default {
       loadDocumentDetail()
     })
 
+    onBeforeUnmount(() => {
+      // 组件卸载时清理轮询
+      stopPolling()
+    })
+
     return {
       collapsed,
       selectedKeys,
       loading,
       document,
+      analysisTask,
       userStore,
       onCollapse,
       handleMenuClick,
@@ -343,6 +454,7 @@ export default {
       handleDelete,
       getStatusColor,
       getStatusText,
+      getTaskStatusText,
       getFileTypeDisplay,
       formatFileSize,
       formatDateTime

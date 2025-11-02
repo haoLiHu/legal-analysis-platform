@@ -130,6 +130,15 @@ public class AnalysisTaskServiceImpl extends ServiceImpl<AnalysisTaskMapper, Ana
             task.setModelName("deepseek-chat");
 
             analysisTaskMapper.updateById(task);
+
+            // 更新文档状态为"已完成" (status = 3)
+            Document document = documentMapper.selectById(task.getDocumentId());
+            if (document != null) {
+                document.setStatus(3);
+                document.setUpdateTime(LocalDateTime.now());
+                documentMapper.updateById(document);
+            }
+
             logger.info("文档分析完成，任务ID: {}, 耗时: {}ms", taskId, endTime - startTime);
 
         } catch (Exception e) {
@@ -141,6 +150,15 @@ public class AnalysisTaskServiceImpl extends ServiceImpl<AnalysisTaskMapper, Ana
             task.setEndTime(LocalDateTime.now());
             analysisTaskMapper.updateById(task);
         }
+
+            // 更新文档状态为"分析失败" (status = 4)
+            Document document = documentMapper.selectById(task.getDocumentId());
+            if (document != null) {
+                document.setStatus(4);
+                document.setUpdateTime(LocalDateTime.now());
+                documentMapper.updateById(document);
+            }
+
     }
 
     @Override

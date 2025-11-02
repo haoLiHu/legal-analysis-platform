@@ -5,6 +5,8 @@ import com.legal.analysis.entity.FileParseResult;
 import com.legal.analysis.service.DocumentService;
 import com.legal.analysis.service.FileParseService;
 import com.legal.analysis.service.UserService;
+import com.legal.analysis.service.AnalysisTaskService;
+import com.legal.analysis.entity.Document;
 import com.legal.analysis.utils.JwtUtils;
 import com.legal.analysis.utils.R;
 import com.legal.analysis.vo.DocumentVO;
@@ -13,16 +15,21 @@ import com.legal.analysis.vo.PageResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Tag(name = "文档管理接口", description = "文档上传、查询、删除等操作")
 @RestController
 @RequestMapping("/document")
 public class DocumentController {
+
+    private static final Logger logger = LoggerFactory.getLogger(DocumentController.class);
 
     @Autowired
     private DocumentService documentService;
@@ -32,6 +39,9 @@ public class DocumentController {
 
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private AnalysisTaskService analysisTaskService;
 
     @Autowired
     private JwtUtils jwtUtils;
@@ -164,38 +174,63 @@ public class DocumentController {
         return R.success("获取文档详情成功", vo);
     }
 
-    @Operation(summary = "分析文档", description = "对指定文档进行分析")
+    @Operation(summary = "分析文档", description = "对指定文档进行AI分析")
     @PostMapping("/{id}/analyze")
-    public R<String> analyzeDocument(@PathVariable Long id, HttpServletRequest request) {
-        // 获取当前用户信息
-        String token = getTokenFromRequest(request);
-        Long userId = null;
+    public R<Long> analyzeDocument(
+            @PathVariable Long id,
+            @RequestParam(required = false, defaultValue = "legal_review") String analysisType,
+            @RequestParam(required = false) String prompt,
+            HttpServletRequest request) {
 
-        if (token != null && jwtUtils.validateToken(token)) {
-            userId = jwtUtils.getUserIdFromToken(token);
-        } else {
-            userId = 1L; // 默认用户ID
+        try {
+            // 获取当前用户信息
+            String token = getTokenFromRequest(request);
+            Long userId = null;
+
+            if (token != null && jwtUtils.validateToken(token)) {
+                userId = jwtUtils.getUserIdFromToken(token);
+            } else {
+                userId = 1L; // 默认用户ID
+            }
+
+            // 检查文档是否存在且属于当前用户
+            Document document = documentService.getById(id);
+            if (document == null) {
+                return R.error("文档不存在");
+            }
+
+            // 检查权限（如果指定了上传用户ID）
+            if (document.getUploadUserId() != null && !document.getUploadUserId().equals(userId)) {
+                return R.error("无权限分析此文档");
+            }
+
+            // 检查文档是否已解析
+            FileParseResult parseResult = fileParseService.getParseResult(id);
+            if (parseResult == null || parseResult.getStatus() != 2) {
+                return R.error("文档还未解析完成，请先等待文件解析完成");
+            }
+
+            logger.info("开始创建分析任务，文档ID: {}, 分析类型: {}, 用户ID: {}", id, analysisType, userId);
+
+            // 创建分析任务
+            Long taskId = analysisTaskService.createAnalysisTask(id, analysisType, prompt, userId);
+
+            // 更新文档状态为"分析中" (status = 2)
+            document.setStatus(2);
+            document.setUpdateTime(LocalDateTime.now());
+            documentService.updateById(document);
+
+            logger.info("分析任务已创建，任务ID: {}", taskId);
+
+            // 异步执行分析任务
+            analysisTaskService.analyzeDocument(taskId);
+
+            return R.success("分析任务已启动，任务ID: " + taskId, taskId);
+
+        } catch (Exception e) {
+            logger.error("启动分析失败，文档ID: {}", id, e);
+            return R.error("启动分析失败：" + e.getMessage());
         }
-        
-
-        // 检查文档是否存在且属于当前用户
-        var document = documentService.getById(id);
-        if (document == null) {
-            return R.error("文档不存在");
-        }
-
-        // 检查权限
-        if (document.getUploadUserId() != null && !document.getUploadUserId().equals(userId)) {
-            return R.error("无权限分析此文档");
-        }
-
-        // TODO: 这里应该启动实际的文档分析任务
-        // 暂时返回成功响应，实际项目中应该：
-        // 1. 更新文档状态为"分析中"
-        // 2. 启动异步分析任务
-        // 3. 返回任务ID或状态
-
-        return R.success("分析任务已启动");
     }
 
     @Operation(summary = "获取文档解析结果", description = "获取文档的文本解析结果")
@@ -219,6 +254,26 @@ public class DocumentController {
         );
 
         return R.success("获取解析结果成功", vo);
+    }
+
+    @Operation(summary = "获取文档分析结果", description = "根据文档ID获取最新的分析结果")
+    @GetMapping("/{id}/analysis-result")
+    public R<Object> getAnalysisResult(@PathVariable Long id) {
+        try {
+            // 获取该文档的最新分析任务
+            var tasks = analysisTaskService.getDocumentTasks(id);
+            if (tasks == null || tasks.isEmpty()) {
+                return R.error("暂无分析结果");
+            }
+
+            // 返回最新的任务结果
+            var latestTask = tasks.get(0);
+            return R.success("获取分析结果成功", latestTask);
+
+        } catch (Exception e) {
+            logger.error("获取分析结果失败，文档ID: {}", id, e);
+            return R.error("获取分析结果失败：" + e.getMessage());
+        }
     }
 
     private String getTokenFromRequest(HttpServletRequest request) {

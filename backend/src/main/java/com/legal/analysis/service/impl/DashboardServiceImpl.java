@@ -8,6 +8,7 @@ import com.legal.analysis.mapper.AnalysisTaskMapper;
 import com.legal.analysis.mapper.DocumentMapper;
 import com.legal.analysis.service.DashboardService;
 import com.legal.analysis.vo.DashboardStatsVO;
+import com.legal.analysis.vo.DashboardDataVO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +16,8 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.time.YearMonth;
+import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 仪表板服务实现
@@ -81,5 +84,47 @@ public class DashboardServiceImpl implements DashboardService {
     @Override
     public DashboardStatsVO getAnalysisStats() {
         return getDashboardStats();
+    }
+
+    @Override
+    public DashboardDataVO getDashboardData(int recentLimit) {
+        try {
+            // 获取统计数据
+            DashboardStatsVO stats = getDashboardStats();
+
+            // 获取最近上传的文档
+            LambdaQueryWrapper<Document> recentWrapper = Wrappers.lambdaQuery(Document.class)
+                    .orderByDesc(Document::getCreateTime)
+                    .last("LIMIT " + recentLimit);
+            List<Document> recentDocuments = documentMapper.selectList(recentWrapper);
+
+            // 转换为VO对象
+            List<DashboardDataVO.RecentDocumentVO> documentVOs = recentDocuments.stream()
+                    .map(doc -> DashboardDataVO.RecentDocumentVO.builder()
+                            .id(doc.getId())
+                            .originalName(doc.getOriginalName())
+                            .fileType(doc.getFileType())
+                            .createTime(doc.getCreateTime())
+                            .status(doc.getStatus())
+                            .build())
+                    .collect(Collectors.toList());
+
+            // 构建完整数据
+            DashboardDataVO dashboardData = DashboardDataVO.builder()
+                    .stats(stats)
+                    .recentDocuments(documentVOs)
+                    .build();
+
+            logger.info("仪表板完整数据已生成: 最近文档数={}", documentVOs.size());
+
+            return dashboardData;
+        } catch (Exception e) {
+            logger.error("获取仪表板完整数据失败", e);
+            // 返回默认的对象（空列表）
+            return DashboardDataVO.builder()
+                    .stats(new DashboardStatsVO(0L, 0L, 0L, 0L))
+                    .recentDocuments(List.of())
+                    .build();
+        }
     }
 }
